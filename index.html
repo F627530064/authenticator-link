@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>身份验证器链接版</title>
+    <style>
+      :root {
+        --bg: #eef1f6;
+        --card: #ffffff;
+        --ink: #131a26;
+        --muted: #5b6a7f;
+        --line: #d8dfea;
+        --accent: #1a56db;
+        --accent-ink: #ffffff;
+        --accent-soft: #e3ebfd;
+        --warn-bg: #fdf3e0;
+        --warn-ink: #7a4d00;
+        --warn-line: #ecd9ac;
+        --err: #c2271b;
+        --ok: #157347;
+        --code-bg: #131a26;
+        --code-ink: #ffffff;
+        --bar-track: #2b3648;
+        --bar-fill: #6ea8ff;
+        --input-bg: #f7f9fc;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1117;
+          --card: #171d28;
+          --ink: #eef2f8;
+          --muted: #9aa8bc;
+          --line: #2a3446;
+          --accent: #5b8cff;
+          --accent-ink: #0b1220;
+          --accent-soft: #1d2c4d;
+          --warn-bg: #2e2410;
+          --warn-ink: #f2cf8a;
+          --warn-line: #57451c;
+          --err: #ff8a7a;
+          --ok: #5fd69a;
+          --code-bg: #05080e;
+          --code-ink: #ffffff;
+          --bar-track: #232d40;
+          --bar-fill: #6ea8ff;
+          --input-bg: #10151f;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        line-height: 1.55;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      main {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+      }
+      h1 {
+        font-size: 1.35rem;
+        line-height: 1.3;
+        margin: 4px 0 6px;
+        font-weight: 700;
+      }
+      .lede {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      /* Code display */
+      .code-card {
+        background: var(--code-bg);
+        color: var(--code-ink);
+        border-radius: 18px;
+        padding: 22px 20px 18px;
+        margin-bottom: 16px;
+      }
+      .code-label {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        font-size: 0.85rem;
+        color: #aebbd2;
+        margin-bottom: 6px;
+      }
+      .code-label .acct {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #d7e1f2;
+        font-weight: 600;
+      }
+      .code {
+        font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: clamp(2.6rem, 13vw, 3.6rem);
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        line-height: 1.15;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .code.idle { color: #54637c; }
+      .count-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 12px;
+        font-size: 0.85rem;
+        color: #aebbd2;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar {
+        flex: 1;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--bar-track);
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        width: 100%;
+        background: var(--bar-fill);
+        border-radius: 3px;
+        transition: width 0.25s linear;
+      }
+      .bar-fill.urgent { background: #ffb340; }
+      .next-code { white-space: nowrap; }
+      .copy-code {
+        margin-top: 16px;
+        width: 100%;
+        min-height: 48px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .copy-code:disabled { opacity: 0.4; cursor: default; }
+      .copy-code:not(:disabled):active { transform: scale(0.99); }
+
+      /* Form card */
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 18px;
+        margin-bottom: 16px;
+      }
+      label.field-label {
+        display: block;
+        font-weight: 700;
+        font-size: 0.95rem;
+        margin-bottom: 8px;
+      }
+      .field-hint {
+        color: var(--muted);
+        font-size: 0.85rem;
+        margin: 6px 0 0;
+      }
+      input[type="text"], input[type="password"] {
+        width: 100%;
+        min-height: 48px;
+        padding: 10px 12px;
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+        background: var(--input-bg);
+        color: var(--ink);
+        font-size: 1rem;
+        outline: none;
+      }
+      input.secret {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        letter-spacing: 0.04em;
+      }
+      input:focus { border-color: var(--accent); }
+      input.invalid { border-color: var(--err); }
+      .field { margin-bottom: 16px; }
+      .field:last-child { margin-bottom: 0; }
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .btn {
+        min-height: 44px;
+        padding: 8px 16px;
+        border-radius: 12px;
+        border: 1.5px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn.primary {
+        background: var(--accent-soft);
+        border-color: transparent;
+        color: var(--accent);
+      }
+      @media (prefers-color-scheme: dark) {
+        .btn.primary { color: #a9c4ff; }
+      }
+      .btn:disabled { opacity: 0.4; cursor: default; }
+      .status {
+        margin-top: 12px;
+        font-size: 0.9rem;
+        min-height: 1.4em;
+      }
+      .status.error { color: var(--err); }
+      .status.ok { color: var(--ok); }
+      .status:empty { margin-top: 0; min-height: 0; }
+
+      .frag-box {
+        display: none;
+        margin-top: 14px;
+        padding: 12px;
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        background: var(--input-bg);
+      }
+      .frag-box.show { display: block; }
+      .frag-box p { margin: 0 0 8px; font-size: 0.88rem; color: var(--muted); }
+      .frag-text {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.82rem;
+        word-break: break-all;
+        margin: 0 0 10px;
+      }
+
+      .warn {
+        background: var(--warn-bg);
+        border: 1px solid var(--warn-line);
+        color: var(--warn-ink);
+        border-radius: 14px;
+        padding: 14px 16px;
+        font-size: 0.92rem;
+        margin-bottom: 16px;
+      }
+      .warn strong { display: block; margin-bottom: 4px; }
+      .warn p { margin: 0; }
+
+      .steps h2 {
+        font-size: 1.05rem;
+        margin: 0 0 12px;
+      }
+      .steps ol {
+        margin: 0;
+        padding-left: 1.4em;
+      }
+      .steps li { margin-bottom: 10px; }
+      .steps li:last-child { margin-bottom: 0; }
+      .steps .sub { color: var(--muted); font-size: 0.88rem; }
+      @media (prefers-reduced-motion: reduce) {
+        .bar-fill { transition: none; }
+        .copy-code:not(:disabled):active { transform: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>打开就出验证码</h1>
+      <p class="lede">把谷歌设置页上那串密钥粘进来，这里马上算出 6 位码，30 秒自动刷新。密钥只在这页本地计算，不上传、不保存。</p>
+
+      <section class="code-card" aria-label="当前验证码">
+        <div class="code-label">
+          <span class="acct" id="acctName">谷歌账号</span>
+          <span id="periodText">每 30 秒刷新</span>
+        </div>
+        <div class="code idle" id="codeDisplay">--- ---</div>
+        <div class="count-row">
+          <div class="bar" aria-hidden="true"><div class="bar-fill" id="barFill"></div></div>
+          <span id="secondsLeft">粘贴密钥后开始</span>
+          <span class="next-code" id="nextCode"></span>
+        </div>
+        <button type="button" class="copy-code" id="copyCodeBtn" disabled>复制验证码</button>
+      </section>
+
+      <section class="card" aria-label="填写密钥">
+        <div class="field">
+          <label class="field-label" for="secretInput">密钥</label>
+          <input
+            class="secret"
+            id="secretInput"
+            type="password"
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck="false"
+            placeholder="粘贴那串字母数字，空格不用管"
+          />
+          <p class="field-hint">就是谷歌页面上分组显示的那串（每组 4 个字符）。也可以直接粘贴 otpauth:// 开头的整条链接。</p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="nameInput">账号备注（可不填）</label>
+          <input id="nameInput" type="text" autocomplete="off" placeholder="比如：谷歌小号" maxlength="40" />
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn" id="toggleBtn">显示密钥</button>
+          <button type="button" class="btn" id="clearBtn">清空</button>
+          <button type="button" class="btn primary" id="makeLinkBtn" disabled>生成专属链接片段</button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+        <div class="frag-box" id="fragBox">
+          <p>把下面这段加到本页网址的最后面，再把完整网址收藏起来。以后打开那个收藏链接，不用再粘密钥，直接出码。</p>
+          <p class="frag-text" id="fragText"></p>
+          <button type="button" class="btn primary" id="copyFragBtn">复制这段</button>
+        </div>
+      </section>
+
+      <div class="warn">
+        <strong>带片段的链接就是钥匙</strong>
+        <p>谁拿到完整链接，谁就能随时拿到你的验证码登录账号。别发给任何人，也别发到聊天里。刷新这页后密钥会消失，要重新粘贴——除非你用上面带片段的收藏链接打开。</p>
+      </div>
+
+      <section class="card steps" aria-label="在谷歌完成设置">
+        <h2>回谷歌页面完成确认</h2>
+        <ol>
+          <li>先别关谷歌的设置页面。<span class="sub">没确认之前，旧验证器还有效；确认完成那一刻旧的立刻作废。</span></li>
+          <li>把上面算出的 6 位码填回谷歌页面，点确认。</li>
+          <li>如果提示验证码不对，先看手机时间是不是自动校准的，再等下一组码试一次。</li>
+          <li>确认成功后，把谷歌给的备用码也保存好。<span class="sub">手机丢了、链接丢了的时候，备用码是最后的进门办法。</span></li>
+        </ol>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var secretInput = document.getElementById("secretInput");
+        var nameInput = document.getElementById("nameInput");
+        var codeDisplay = document.getElementById("codeDisplay");
+        var acctName = document.getElementById("acctName");
+        var secondsLeft = document.getElementById("secondsLeft");
+        var nextCode = document.getElementById("nextCode");
+        var barFill = document.getElementById("barFill");
+        var copyCodeBtn = document.getElementById("copyCodeBtn");
+        var toggleBtn = document.getElementById("toggleBtn");
+        var clearBtn = document.getElementById("clearBtn");
+        var makeLinkBtn = document.getElementById("makeLinkBtn");
+        var status = document.getElementById("status");
+        var fragBox = document.getElementById("fragBox");
+        var fragText = document.getElementById("fragText");
+        var copyFragBtn = document.getElementById("copyFragBtn");
+
+        var currentKeyBytes = null; // Uint8Array when valid
+        var currentSecret = "";     // normalized base32
+        var currentCode = "";
+        var lastCounter = -1;
+        var statusTimer = null;
+
+        /* ---------- Base32 (RFC 4648) ---------- */
+        var B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        function decodeBase32(str) {
+          var clean = str.toUpperCase().replace(/[\s-]/g, "").replace(/=+$/, "");
+          if (!clean) return null;
+          var bits = 0, value = 0, out = [];
+          for (var i = 0; i < clean.length; i++) {
+            var idx = B32.indexOf(clean[i]);
+            if (idx === -1) return null;
+            value = (value << 5) | idx;
+            bits += 5;
+            if (bits >= 8) {
+              out.push((value >>> (bits - 8)) & 0xff);
+              bits -= 8;
+            }
+          }
+          if (!out.length) return null;
+          return new Uint8Array(out);
+        }
+
+        /* ---------- SHA-1 (pure JS, works in any context) ---------- */
+        function sha1(bytes) {
+          var ml = bytes.length;
+          var withOne = ml + 1;
+          var paddedLen = withOne + ((56 - (withOne % 64) + 64) % 64) + 8;
+          var msg = new Uint8Array(paddedLen);
+          msg.set(bytes);
+          msg[ml] = 0x80;
+          var bitLenHi = Math.floor(ml / 0x20000000);
+          var bitLenLo = (ml << 3) >>> 0;
+          var p = paddedLen - 8;
+          msg[p] = (bitLenHi >>> 24) & 0xff;
+          msg[p + 1] = (bitLenHi >>> 16) & 0xff;
+          msg[p + 2] = (bitLenHi >>> 8) & 0xff;
+          msg[p + 3] = bitLenHi & 0xff;
+          msg[p + 4] = (bitLenLo >>> 24) & 0xff;
+          msg[p + 5] = (bitLenLo >>> 16) & 0xff;
+          msg[p + 6] = (bitLenLo >>> 8) & 0xff;
+          msg[p + 7] = bitLenLo & 0xff;
+
+          var h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+          var w = new Int32Array(80);
+          function rol(x, n) { return (x << n) | (x >>> (32 - n)); }
+
+          for (var chunk = 0; chunk < paddedLen; chunk += 64) {
+            var t;
+            for (t = 0; t < 16; t++) {
+              var o = chunk + t * 4;
+              w[t] = (msg[o] << 24) | (msg[o + 1] << 16) | (msg[o + 2] << 8) | msg[o + 3];
+            }
+            for (t = 16; t < 80; t++) {
+              w[t] = rol(w[t - 3] ^ w[t - 8] ^ w[t - 14] ^ w[t - 16], 1);
+            }
+            var a = h0, b = h1, c = h2, d = h3, e = h4;
+            for (t = 0; t < 80; t++) {
+              var f, k;
+              if (t < 20) { f = (b & c) | (~b & d); k = 0x5a827999; }
+              else if (t < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+              else if (t < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
+              else { f = b ^ c ^ d; k = 0xca62c1d6; }
+              var tmp = (rol(a, 5) + f + e + k + w[t]) | 0;
+              e = d; d = c; c = rol(b, 30); b = a; a = tmp;
+            }
+            h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0;
+            h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+          }
+          var out = new Uint8Array(20);
+          var hs = [h0, h1, h2, h3, h4];
+          for (var i = 0; i < 5; i++) {
+            out[i * 4] = (hs[i] >>> 24) & 0xff;
+            out[i * 4 + 1] = (hs[i] >>> 16) & 0xff;
+            out[i * 4 + 2] = (hs[i] >>> 8) & 0xff;
+            out[i * 4 + 3] = hs[i] & 0xff;
+          }
+          return out;
+        }
+
+        function hmacSha1(key, message) {
+          var blockSize = 64;
+          var k = key;
+          if (k.length > blockSize) k = sha1(k);
+          var ipad = new Uint8Array(blockSize);
+          var opad = new Uint8Array(blockSize);
+          for (var i = 0; i < blockSize; i++) {
+            var byte = i < k.length ? k[i] : 0;
+            ipad[i] = byte ^ 0x36;
+            opad[i] = byte ^ 0x5c;
+          }
+          var inner = new Uint8Array(blockSize + message.length);
+          inner.set(ipad); inner.set(message, blockSize);
+          var innerHash = sha1(inner);
+          var outer = new Uint8Array(blockSize + innerHash.length);
+          outer.set(opad); outer.set(innerHash, blockSize);
+          return sha1(outer);
+        }
+
+        function hotp(keyBytes, counter) {
+          var msg = new Uint8Array(8);
+          var c = counter;
+          for (var i = 7; i >= 0; i--) {
+            msg[i] = c & 0xff;
+            c = Math.floor(c / 256);
+          }
+          var hash = hmacSha1(keyBytes, msg);
+          var offset = hash[19] & 0x0f;
+          var binary =
+            ((hash[offset] & 0x7f) << 24) |
+            ((hash[offset + 1] & 0xff) << 16) |
+            ((hash[offset + 2] & 0xff) << 8) |
+            (hash[offset + 3] & 0xff);
+          var code = binary % 1000000;
+          var s = String(code);
+          while (s.length < 6) s = "0" + s;
+          return s;
+        }
+
+        /* ---------- Parsing input ---------- */
+        function parseSecret(raw) {
+          var text = (raw || "").trim();
+          if (!text) return { secret: "", name: "" };
+          if (/^otpauth:\/\//i.test(text)) {
+            var name = "";
+            var secret = "";
+            var qIndex = text.indexOf("?");
+            var path = qIndex >= 0 ? text.slice(0, qIndex) : text;
+            var label = decodeURIComponent(path.replace(/^otpauth:\/\/[^/]+\//i, ""));
+            if (label) name = label;
+            if (qIndex >= 0) {
+              var params = text.slice(qIndex + 1).split("&");
+              for (var i = 0; i < params.length; i++) {
+                var eq = params[i].indexOf("=");
+                if (eq === -1) continue;
+                var key = params[i].slice(0, eq).toLowerCase();
+                var val = decodeURIComponent(params[i].slice(eq + 1));
+                if (key === "secret") secret = val;
+                if (key === "issuer" && !name) name = val;
+              }
+            }
+            return { secret: secret, name: name };
+          }
+          return { secret: text, name: "" };
+        }
+
+        function setStatus(msg, kind) {
+          status.textContent = msg || "";
+          status.className = "status" + (kind ? " " + kind : "");
+          if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
+          if (msg && kind === "ok") {
+            statusTimer = setTimeout(function () { setStatus("", ""); }, 3000);
+          }
+        }
+
+        function refresh() {
+          var parsed = parseSecret(secretInput.value);
+          var normalized = parsed.secret.toUpperCase().replace(/[\s-]/g, "").replace(/=+$/, "");
+
+          if (parsed.name && !nameInput.value) {
+            nameInput.value = parsed.name;
+          }
+          acctName.textContent = nameInput.value.trim() || "谷歌账号";
+
+          fragBox.classList.remove("show");
+
+          if (!normalized) {
+            currentKeyBytes = null;
+            currentSecret = "";
+            currentCode = "";
+            secretInput.classList.remove("invalid");
+            codeDisplay.textContent = "--- ---";
+            codeDisplay.classList.add("idle");
+            secondsLeft.textContent = "粘贴密钥后开始";
+            nextCode.textContent = "";
+            barFill.style.width = "100%";
+            barFill.classList.remove("urgent");
+            copyCodeBtn.disabled = true;
+            makeLinkBtn.disabled = true;
+            setStatus("", "");
+            return;
+          }
+
+          var badChar = /[^A-Z2-7]/.test(normalized);
+          var bytes = badChar ? null : decodeBase32(normalized);
+          if (!bytes || bytes.length < 10) {
+            currentKeyBytes = null;
+            currentSecret = "";
+            currentCode = "";
+            secretInput.classList.add("invalid");
+            codeDisplay.textContent = "--- ---";
+            codeDisplay.classList.add("idle");
+            secondsLeft.textContent = "密钥不对，检查一下";
+            nextCode.textContent = "";
+            copyCodeBtn.disabled = true;
+            makeLinkBtn.disabled = true;
+            setStatus(
+              badChar
+                ? "密钥里有不对的字符：只能是字母 A–Z 和数字 2–7，别把 6 位验证码粘进来。"
+                : "密钥太短了：谷歌给的是 32 个字符，看看是不是没粘全。",
+              "error"
+            );
+            return;
+          }
+
+          secretInput.classList.remove("invalid");
+          currentKeyBytes = bytes;
+          currentSecret = normalized;
+          copyCodeBtn.disabled = false;
+          makeLinkBtn.disabled = false;
+          setStatus("", "");
+          lastCounter = -1;
+          tick();
+        }
+
+        function tick() {
+          if (!currentKeyBytes) return;
+          var now = Date.now();
+          var counter = Math.floor(now / 30000);
+          var remainMs = 30000 - (now % 30000);
+          var remainSec = Math.ceil(remainMs / 1000);
+
+          if (counter !== lastCounter) {
+            lastCounter = counter;
+            currentCode = hotp(currentKeyBytes, counter);
+            var next = hotp(currentKeyBytes, counter + 1);
+            codeDisplay.textContent = currentCode.slice(0, 3) + " " + currentCode.slice(3);
+            codeDisplay.classList.remove("idle");
+            nextCode.textContent = "下一组 " + next.slice(0, 3) + " " + next.slice(3);
+          }
+          secondsLeft.textContent = remainSec + " 秒后刷新";
+          barFill.style.width = (remainMs / 300) + "%";
+          barFill.classList.toggle("urgent", remainSec <= 5);
+        }
+
+        setInterval(tick, 250);
+
+        /* ---------- Clipboard ---------- */
+        function copyText(text, doneMsg) {
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            var ok = false;
+            try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+            document.body.removeChild(ta);
+            setStatus(ok ? doneMsg : "复制没成功，长按选中手动复制。", ok ? "ok" : "error");
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(
+              function () { setStatus(doneMsg, "ok"); },
+              fallback
+            );
+          } else {
+            fallback();
+          }
+        }
+
+        copyCodeBtn.addEventListener("click", function () {
+          if (currentCode) copyText(currentCode, "验证码已复制，去谷歌页面粘贴确认。");
+        });
+
+        toggleBtn.addEventListener("click", function () {
+          var show = secretInput.type === "password";
+          secretInput.type = show ? "text" : "password";
+          toggleBtn.textContent = show ? "隐藏密钥" : "显示密钥";
+        });
+
+        clearBtn.addEventListener("click", function () {
+          secretInput.value = "";
+          nameInput.value = "";
+          secretInput.type = "password";
+          toggleBtn.textContent = "显示密钥";
+          try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+          refresh();
+          secretInput.focus();
+        });
+
+        makeLinkBtn.addEventListener("click", function () {
+          if (!currentSecret) return;
+          var frag = "#k=" + currentSecret;
+          var name = nameInput.value.trim();
+          if (name) frag += "&n=" + encodeURIComponent(name);
+          fragText.textContent = frag;
+          fragBox.classList.add("show");
+          try { history.replaceState(null, "", frag); } catch (e) {}
+          setStatus("片段已生成。完整链接别发给任何人。", "ok");
+          fragBox.scrollIntoView({ block: "nearest" });
+        });
+
+        copyFragBtn.addEventListener("click", function () {
+          if (fragText.textContent) copyText(fragText.textContent, "片段已复制，加到本页网址最后面再收藏。");
+        });
+
+        secretInput.addEventListener("input", refresh);
+        nameInput.addEventListener("input", refresh);
+
+        /* ---------- Load from link fragment (#k=SECRET&n=NAME) ---------- */
+        (function loadFromHash() {
+          var hash = location.hash ? location.hash.slice(1) : "";
+          if (!hash) return;
+          var secret = "";
+          var name = "";
+          if (hash.indexOf("=") === -1) {
+            secret = decodeURIComponent(hash);
+          } else {
+            var parts = hash.split("&");
+            for (var i = 0; i < parts.length; i++) {
+              var eq = parts[i].indexOf("=");
+              if (eq === -1) continue;
+              var key = parts[i].slice(0, eq);
+              var val = decodeURIComponent(parts[i].slice(eq + 1));
+              if (key === "k" || key === "secret") secret = val;
+              if (key === "n" || key === "name") name = val;
+            }
+          }
+          if (secret) {
+            secretInput.value = secret;
+            if (name) nameInput.value = name;
+          }
+        })();
+
+        refresh();
+      })();
+    </script>
+  </body>
+</html>
